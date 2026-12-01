@@ -78,6 +78,23 @@ main{flex:1;overflow-y:auto;padding:16px max(3vw,14px) 28px}
 .pills{display:flex;gap:4px;flex-wrap:wrap}
 .pill{background:var(--tagBg);color:var(--tag);font-size:12px;font-weight:700;border-radius:4px;padding:1px 6px;text-transform:uppercase;border:0;cursor:pointer}
 .c a{color:var(--amb);text-decoration:underline;text-underline-offset:2px}
+.c.lst{border-color:#b9b9b2;cursor:default}
+.c.lst h3{font:700 18px/1.2 "Libre Bodoni",Georgia,serif;margin:0;flex:1}
+.c.lst .hd{display:flex;align-items:baseline;gap:8px}
+.c.lst .hd small{color:var(--mute);font-size:12px;white-space:nowrap}
+.c.lst .li{min-height:34px;gap:8px}
+.c.lst .li span{font-size:14px}
+.c.lst .ck{width:20px;height:20px}
+.c.lst .more2{font-size:12px;color:var(--mute)}
+.c.lst .add input{height:36px;font-size:16px}
+.c.lst .add .btn{min-height:36px}
+.c.link{border-color:#7f9cf5}
+a.lnk{display:flex;gap:10px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-decoration:none;color:var(--ink);min-height:48px}
+a.lnk:hover{border-color:#7f9cf5}
+a.lnk img{width:20px;height:20px;border-radius:4px;flex:none}
+a.lnk span{display:flex;flex-direction:column;min-width:0}
+a.lnk b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.lnk small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acts{display:none;gap:4px;flex-wrap:wrap;margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
 .c.open .acts{display:flex}
 .btn{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:0 10px;min-height:34px;font-size:13px;font-weight:700;white-space:nowrap}
@@ -250,7 +267,7 @@ const tagsOf=txt=>[...new Set((txt.match(/(^|\s)#[\w-]+/g)||[]).map(s=>s.trim().
 /* ---------- formatting ---------- */
 function fmt(txt){
   return String(txt).split(/(\s+)/).map(tok=>{
-    if(/^https:\/\/\S+$/.test(tok)){const m=tok.match(/^(.*?)([.,;:!?)]*)$/);return `<a href="${esc(m[1])}" target="_blank" rel="noopener">${esc(m[1].replace(/^https:\/\/(www\.)?/,''))}</a>${esc(m[2])}`}
+    if(/^https?:\/\/\S+$/.test(tok)){const m=tok.match(/^(.*?)([.,;:!?)]*)$/);return `<a href="${esc(m[1])}" target="_blank" rel="noopener">${esc(m[1].replace(/^https?:\/\/(www\.)?/,''))}</a>${esc(m[2])}`}
     if(/^#[\w-]+[.,;:!?]*$/.test(tok)){const m=tok.match(/^(#[\w-]+)(.*)$/);return `<span class="t">${esc(m[1])}</span>${esc(m[2])}`}
     return esc(tok)}).join('');
 }
@@ -280,10 +297,13 @@ function entries(){ // feed entries: notes, reminders, item batches
   return out.sort((a,b)=>a.created-b.created);
 }
 const textOf=e=>e.kind==='batch'?e.parts.map(p=>p.text).join(' ')+' '+e.listName:e.text;
+const urlsIn=t=>(String(t).match(/https?:\/\/[^\s<>"]+/g)||[]).map(u=>u.replace(/[.,;:!?)\]]+$/,''));
+const isLink=e=>e.kind==='note'&&urlsIn(e.text).length>0;
 const tagsOfEntry=e=>e.kind==='batch'?[]:(e.tags||[]);
 
 /* ---------- render ---------- */
 const BELL='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+const LINKI='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
 const LISTI='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>';
 function render(list){
   if(list)items=list.slice().sort((a,b)=>a.created-b.created);
@@ -307,6 +327,7 @@ function toolbar(){
   $('tags').innerHTML=`<button class="chip${view==='feed'&&!filterTag?' on':''}" data-v="feed">All</button>
   <button class="chip${view==='rem'?' on':''}" data-v="rem">${BELL}Reminders${n?`<span class="badge">${n}</span>`:''}</button>
   <button class="chip${view==='lists'?' on':''}" data-v="lists">${LISTI}Lists</button>`+
+  (items.some(isLink)?`<button class="chip${view==='feed'&&filterTag==='__links'?' on':''}" data-f="links">${LINKI}Links<small>${items.filter(isLink).length}</small></button>`:'')+
   (tg.length?'<span class="sep"></span>':'')+tg.map(([g,c])=>`<button class="chip${view==='feed'&&g===filterTag?' on':''}" data-tag="${esc(g)}">#${esc(g.toUpperCase())}<small>${c}</small></button>`).join('');
 }
 function banner(){
@@ -319,20 +340,42 @@ function ago(ts){const s=(Date.now()-ts)/1000;if(s<60)return 'Just now';if(s<360
   return d.toLocaleDateString([],{month:'short',day:'numeric',year:d.getFullYear()===new Date().getFullYear()?undefined:'numeric'})+' · '+clock(ts)}
 function renderFeed(){
   const q=$('q').value.trim().toLowerCase(),words=q.split(/\s+/).filter(Boolean);
-  // the wall holds notes and open reminders; list items live on the Lists page
-  const all=items.filter(i=>i.kind==='note'||(i.kind==='reminder'&&(!i.done||words.length)));
-  const shown=all.filter(e=>{const tg=e.tags||[];if(filterTag&&!tg.includes(filterTag))return false;
+  // the wall: notes, links, open reminders, and every list as a live card
+  let all=items.filter(i=>i.kind==='note'||(i.kind==='reminder'&&(!i.done||words.length)));
+  if(filterTag!=='__links')all=all.concat(listsData().map(l=>({kind:'list',id:'L:'+l.key,created:l.last,list:l})));
+  const shown=all.filter(e=>{
+    if(filterTag==='__links')return isLink(e)&&words.every(w=>e.text.toLowerCase().includes(w));
+    if(e.kind==='list'){if(filterTag)return false;const hay=(e.list.name+' '+e.list.items.map(i=>i.text).join(' ')).toLowerCase();return words.every(w=>!w.startsWith('#')&&hay.includes(w))}
+    const tg=e.tags||[];if(filterTag&&!tg.includes(filterTag))return false;
     return words.every(w=>w.startsWith('#')?tg.includes(w.slice(1)):e.text.toLowerCase().includes(w))});
   let html=banner();
-  if(!items.length){$('view').innerHTML=html+`<div class="empty"><b>Empty head. Nice.</b>Type in the box below like you're texting. It files things for you:<ul>
+  if(!items.length&&!pendingLists.length){$('view').innerHTML=html+`<div class="empty"><b>Empty head. Nice.</b>Type in the box below like you're texting. It files things for you:<ul>
     <li><em>remind me to call the pharmacy tomorrow at 3</em> → reminder</li>
-    <li><em>add milk, eggs and bread to groceries</em> → list</li>
+    <li><em>add milk, eggs and bread to groceries</em> → list card</li>
+    <li><em>https://… recipe to try #food</em> → link card</li>
     <li><em>STEAM club bridge challenge #ideas</em> → note card, tagged</li></ul>
     <p>The line above the box shows how it'll be saved before you hit Enter.</p></div>`;return}
-  if(!shown.length){$('view').innerHTML=html+`<div class="empty"><b>Nothing here.</b>${words.length||filterTag?'Try a different word or tap All.':'Your notes and reminders show up here as cards.'}</div>`;return}
+  if(!shown.length){$('view').innerHTML=html+`<div class="empty"><b>Nothing here.</b>${words.length||filterTag?'Try a different word or tap All.':'Your notes, links, lists and reminders show up here as cards.'}</div>`;return}
   shown.sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||b.created-a.created);
-  $('view').innerHTML=html+'<div class="grid">'+shown.map(card).join('')+'</div>';
+  $('view').innerHTML=html+'<div class="grid">'+shown.map(e=>e.kind==='list'?listCard(e.list):card(e)).join('')+'</div>';
 }
+function listCard(l){
+  const open=l.items.filter(i=>!i.done).sort((a,b)=>a.created-b.created),done=l.items.filter(i=>i.done).length;
+  const isNew=lastNew&&l.items.some(i=>i.batch===lastNew),MAX=8;
+  return `<div class="c lst${isNew?' new':''}" data-list="${esc(l.key)}">
+  <div class="tm"><span>List · ${esc(ago(l.last))}</span></div>
+  <div class="hd"><h3>${esc(l.name)}</h3><small>${open.length} left${done?` · ${done} done`:''}</small></div>
+  ${open.slice(0,MAX).map(i=>`<div class="li" data-id="${esc(i.id)}"><button class="ck" data-a="toggle" aria-label="Check off ${esc(i.text)}"></button><span>${fmt(i.text)}</span></div>`).join('')}
+  ${open.length>MAX?`<button class="btn" data-go="lists" style="align-self:flex-start">+${open.length-MAX} more</button>`:''}
+  ${!open.length?`<div class="more2">${done?'All checked off.':'Empty list.'}</div>`:''}
+  <form class="add" data-list="${esc(l.key)}" data-name="${esc(l.name)}"><input data-fk="wadd:${esc(l.key)}" placeholder="Add item" aria-label="Add item to ${esc(l.name)}"><button class="btn">Add</button></form>
+  <div class="foot"><button class="btn" data-go="lists">Open list</button></div></div>`;
+}
+function linkBlock(u){
+  let host=u,path='';try{const x=new URL(u);host=x.hostname.replace(/^www\./,'');path=(x.pathname+x.search).replace(/\/$/,'')}catch(e){}
+  return `<a class="lnk" href="${esc(u)}" target="_blank" rel="noopener"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64" alt="" onerror="this.style.display='none'"><span><b>${esc(host)}</b>${path?`<small>${esc(decodeURIComponentSafe(path))}</small>`:''}</span></a>`;
+}
+function decodeURIComponentSafe(s){try{return decodeURIComponent(s)}catch(e){return s}}
 function card(e){
   const id=esc(e.id),cls=['c'];
   if(e.id===openId)cls.push('open');if(e.id===lastNew)cls.push('new');
@@ -343,8 +386,9 @@ function card(e){
     mid=`<div class="due">${BELL}${esc(dueLabel(e.due))}</div>`;
     acts=`<button class="btn pri" data-a="done">${e.done?'Undo':'Done'}</button><button class="btn" data-a="snooze1">+1 hr</button><button class="btn" data-a="snoozeT">Tomorrow</button><button class="btn" data-a="edit">Edit</button><button class="btn del" data-a="del">Delete</button>`}
   else{if(e.pinned)cls.push('pinned');
+    const us=urlsIn(e.text);if(us.length){cls.push('link');mid=us.map(linkBlock).join('')}
     acts=`<button class="btn" data-a="pin">${e.pinned?'Unpin':'Pin'}</button><button class="btn" data-a="edit">Edit</button><button class="btn" data-a="copy">Copy</button><button class="btn" data-a="toRem">Remind me</button><button class="btn" data-a="toList">To list</button><button class="btn del" data-a="del">Delete</button>`}
-  return `<div class="${cls.join(' ')}" data-id="${id}" role="button" tabindex="0"><div class="tm"><span>${esc(ago(e.created))}</span>${e.pinned?'<span style="color:var(--pin)">Pinned</span>':''}</div>${pills}${mid}<div class="tx">${fmt(e.text.replace(/(^|\s)#[\w-]+(?=[\s.,;:!?]|$)/g,'').replace(/[ \t]{2,}/g,' ').trim()||e.text)}</div><div class="acts">${acts}</div></div>`;
+  return `<div class="${cls.join(' ')}" data-id="${id}" role="button" tabindex="0"><div class="tm"><span>${esc(ago(e.created))}</span>${e.pinned?'<span style="color:var(--pin)">Pinned</span>':''}</div>${pills}${mid}${(()=>{let t=e.text;if(e.kind==='note'&&urlsIn(t).length)urlsIn(t).forEach(u=>t=t.split(u).join(''));t=t.replace(/(^|\s)#[\w-]+(?=[\s.,;:!?]|$)/g,'').replace(/[ \t]{2,}/g,' ').trim();return t?`<div class="tx">${fmt(t)}</div>`:(mid?'':`<div class="tx">${fmt(e.text)}</div>`)})()}<div class="acts">${acts}</div></div>`;
 }
 function renderLists(){
   const L=listsData();
@@ -375,7 +419,7 @@ function renderRems(){
 }
 
 /* ---------- saving ---------- */
-async function saveParsed(p,raw){
+async function saveParsed(p,raw,quiet){
   if(!p)return;
   const now=Date.now();
   if(p.kind==='note'){const t={id:uid(),kind:'note',text:p.text,tags:tagsOf(p.text),created:now,pinned:false};lastNew=t.id;if(filterTag&&!t.tags.includes(filterTag))filterTag=null;await store.save(t)}
@@ -383,7 +427,7 @@ async function saveParsed(p,raw){
   else{const known=knownLists(),key=listKey(p.list),name=known[key]||cap(p.list.trim()),batch=uid();lastNew=batch;
     pendingLists=pendingLists.filter(n=>listKey(n)!==key);
     for(let i=0;i<p.entries.length;i++)await store.save({id:uid(),kind:'item',text:p.entries[i],list:key,listName:name,done:false,batch,created:now+i});
-    if(view==='feed')toast(`Added ${p.entries.length} to ${name}`)}
+    if(view==='feed'&&!quiet)toast(`Added ${p.entries.length} to ${name}`)}
 }
 async function removeMany(arr,msg){lastDeleted=arr.slice();for(const x of arr)await store.remove(x.id);toast(msg,true)}
 
@@ -394,6 +438,7 @@ function preview(){
   if(!p){el.textContent='';return}
   if(p.kind==='reminder')el.innerHTML=`Saving as <b>reminder</b> · ${esc(p.due?dueLabel(p.due):'no date')} — ${esc(p.text)}`;
   else if(p.kind==='items'){const k=knownLists()[listKey(p.list)];el.innerHTML=`Adding <b>${p.entries.length} item${p.entries.length>1?'s':''}</b> to ${k?'':'new list '}<b>${esc(k||cap(p.list))}</b>: ${esc(p.entries.join(', '))}`}
+  else if(urlsIn(p.text).length)el.innerHTML=`Saving as <b>link</b>${tagsOf(p.text).length?' · '+esc(tagsOf(p.text).map(t=>'#'+t).join(' ')):''}`;
   else el.innerHTML=`Saving as <b>note</b>${tagsOf(p.text).length?' · '+esc(tagsOf(p.text).map(t=>'#'+t).join(' ')):''}`;
 }
 function grow(){inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,180)+'px';$('send').disabled=!inp.value.trim();preview()}
@@ -404,7 +449,7 @@ function submit(){const raw=inp.value.trim();if(!raw)return;const p=parse(raw,vi
 
 /* ---------- interactions ---------- */
 $('tags').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;openId=editId=null;
-  if(b.dataset.v){view=b.dataset.v;filterTag=null}else{view='feed';filterTag=filterTag===b.dataset.tag?null:b.dataset.tag}
+  if(b.dataset.v){view=b.dataset.v;filterTag=null}else if(b.dataset.f){view='feed';filterTag=filterTag==='__links'?null:'__links'}else{view='feed';filterTag=filterTag===b.dataset.tag?null:b.dataset.tag}
   render();$('main').scrollTop=0});
 $('q').addEventListener('input',()=>{if(view!=='feed'){view='feed'}render()});
 $('qx').addEventListener('click',()=>{$('q').value='';render();$('q').focus()});
@@ -412,7 +457,7 @@ const byId=id=>items.find(x=>x.id===id);
 $('view').addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,v=f.querySelector('input').value.trim();if(!v)return;f.querySelector('input').value='';
   if(f.id==='nl'){if(!knownLists()[listKey(v)])pendingLists.push(cap(v));render();const el=document.querySelector(`[data-fk="add:${CSS.escape(listKey(v))}"]`);el&&el.focus();return}
-  saveParsed({kind:'items',list:f.dataset.name,entries:splitItems(v)},v);
+  saveParsed({kind:'items',list:f.dataset.name,entries:splitItems(v)},v,true);
 });
 $('view').addEventListener('click',async e=>{
   if(e.target.closest('a'))return;
@@ -430,6 +475,7 @@ $('view').addEventListener('click',async e=>{
   const t=byId(id);if(!t)return;
   if(!a){const p=e.target.closest('.pill');if(p){filterTag=p.dataset.tag;openId=null;view='feed';render();$('main').scrollTop=0;return}
     if(e.target.tagName==='TEXTAREA')return;
+    if(t.kind==='item'){if(e.target.closest('.c.lst'))return store.save({...t,done:!t.done});return}
     if(e.target.closest('.c')){openId=openId===id?null:id;render()}return}
   const tom=()=>{const d=new Date(Date.now()+D);d.setHours(9,0,0,0);return +d};
   if(a==='toggle')return store.save({...t,done:!t.done});
@@ -538,4 +584,5 @@ render(store.read());checkDue();
 }
 </script>
 </body>
+</html>
 </html>
