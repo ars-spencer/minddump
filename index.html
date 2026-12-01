@@ -186,6 +186,7 @@ footer .wrap{max-width:760px}
   <button id="mImport">Import backup<small>Merge a backup file into this device</small></button>
   <hr>
   <button id="mInstall">Add to home screen<small id="mInstallS">Use it like an app</small></button>
+  <hr><small style="color:var(--mute);font-size:12px;padding:4px 12px 6px">Brain Feed v3</small>
 </div></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Undo</button></div>
@@ -252,7 +253,7 @@ function splitItems(s){
   if(parts.length>1){const last=parts.pop();parts.push(...last.split(/\s+and\s+/i))}
   return parts.map(p=>p.replace(/^(?:and|&)\s+/i,'').replace(/^[-*•]\s*/,'').trim()).filter(Boolean);
 }
-function knownLists(){const m={};items.filter(i=>i.kind==='item').forEach(i=>m[i.list]=i.listName);pendingLists.forEach(n=>m[listKey(n)]=m[listKey(n)]||n);return m}
+function knownLists(){const m={};items.filter(i=>i.kind==='item'||i.kind==='list').forEach(i=>m[i.list]=i.listName);pendingLists.forEach(n=>m[listKey(n)]=m[listKey(n)]||n);return m}
 function parse(raw,ctx){
   const s=raw.trim();if(!s)return null;let m;
   if(m=s.match(/^(?:remind me(?: to)?|reminder:?|don'?t forget(?: to)?|todo:?|to-do:?|to do:)\s+([\s\S]+)$/i)){const w=parseWhen(m[1]);return {kind:'reminder',text:w.rest||m[1],due:w.due}}
@@ -284,6 +285,7 @@ const rems=()=>items.filter(i=>i.kind==='reminder');
 const dueNow=()=>rems().filter(r=>!r.done&&r.due&&r.due<=Date.now()).sort((a,b)=>a.due-b.due);
 function listsData(){
   const m={};
+  items.filter(i=>i.kind==='list').forEach(i=>{m[i.list]=m[i.list]||{key:i.list,name:i.listName,items:[],last:i.created,meta:i}});
   items.filter(i=>i.kind==='item').forEach(i=>{(m[i.list]=m[i.list]||{key:i.list,name:i.listName,items:[],last:0}).items.push(i);m[i.list].last=Math.max(m[i.list].last,i.created)});
   pendingLists.forEach(n=>{const k=listKey(n);if(!m[k])m[k]={key:k,name:n,items:[],last:Date.now()}});
   return Object.values(m).sort((a,b)=>b.last-a.last);
@@ -456,7 +458,7 @@ $('qx').addEventListener('click',()=>{$('q').value='';render();$('q').focus()});
 const byId=id=>items.find(x=>x.id===id);
 $('view').addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,v=f.querySelector('input').value.trim();if(!v)return;f.querySelector('input').value='';
-  if(f.id==='nl'){if(!knownLists()[listKey(v)])pendingLists.push(cap(v));render();const el=document.querySelector(`[data-fk="add:${CSS.escape(listKey(v))}"]`);el&&el.focus();return}
+  if(f.id==='nl'){const k=listKey(v);if(!knownLists()[k])store.save({id:uid(),kind:'list',text:cap(v),list:k,listName:cap(v),created:Date.now()});render();const el=document.querySelector(`[data-fk="add:${CSS.escape(listKey(v))}"]`);el&&el.focus();return}
   saveParsed({kind:'items',list:f.dataset.name,entries:splitItems(v)},v,true);
 });
 $('view').addEventListener('click',async e=>{
@@ -468,7 +470,7 @@ $('view').addEventListener('click',async e=>{
     const key=card.dataset.list,its=items.filter(i=>i.kind==='item'&&i.list===key);
     if(a==='clear')return removeMany(its.filter(i=>i.done),'Cleared checked items');
     if(a==='copylist'){const name=card.querySelector('h2').textContent;navigator.clipboard.writeText(name+'\n'+its.filter(i=>!i.done).map(i=>'- '+i.text).join('\n')).then(()=>toast('List copied'),()=>toast('Couldn’t copy'));return}
-    if(a==='dellist'){pendingLists=pendingLists.filter(n=>listKey(n)!==key);if(!its.length){render();return}return removeMany(its,'List deleted')}
+    if(a==='dellist'){pendingLists=pendingLists.filter(n=>listKey(n)!==key);const all=its.concat(items.filter(i=>i.kind==='list'&&i.list===key));if(!all.length){render();return}return removeMany(all,'List deleted')}
   }
   const row=e.target.closest('[data-id]');if(!row)return;
   const id=row.dataset.id;
@@ -525,7 +527,13 @@ $('mic').addEventListener('click',()=>{
 
 /* ---------- notifications ---------- */
 let swReg=null;
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{});
+const APP_VERSION='v3';
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{swReg=r;r.update().catch(()=>{})}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded){reloaded=true;location.reload()}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&swReg)swReg.update().catch(()=>{})});
+}
 const canNotify=()=>'Notification' in window;
 function notifLabel(){
   const p=canNotify()?Notification.permission:'unsupported';
@@ -584,5 +592,4 @@ render(store.read());checkDue();
 }
 </script>
 </body>
-</html>
 </html>
