@@ -1,6 +1,6 @@
 // Brain Feed service worker: offline support + reminder notification clicks.
 // Bump VERSION whenever you change index.html so phones pick up the update.
-const VERSION = 'brainfeed-v1';
+const VERSION = 'brainfeed-v2';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
